@@ -1,0 +1,42 @@
+from google.adk.agents import Agent
+from google.adk.runners import Runner
+from google.adk.sessions import InMemorySessionService
+from google.adk.tools import google_search
+from google.genai import types
+import asyncio
+
+APP_NAME="google_search_agent"
+USER_ID="user1234"
+SESSION_ID="1234"
+
+
+root_agent = Agent(
+    name="basic_search_agent",
+    model="gemini-3-pro-preview",
+    description="Agent to answer questions using Google Search.",
+    instruction="""You are a helpful assistant with access to Google Search. 
+    If the user asks a question that requires current information or facts, use the 'google_search' tool. 
+    Always cite your sources implicitly by providing the answer clearly based on the search results.""",
+    tools=[google_search]
+)
+
+# Session and Runner
+session_service = InMemorySessionService()
+session = session_service.create_session(app_name=APP_NAME, user_id=USER_ID, session_id=SESSION_ID)
+runner = Runner(agent=root_agent, app_name=APP_NAME, session_service=session_service)
+
+
+# Agent Interaction
+def call_agent(query):
+    """
+    Helper function to call the agent with a query.
+    """
+    content = types.Content(role='user', parts=[types.Part(text=query)])
+    events = runner.run(user_id=USER_ID, session_id=SESSION_ID, new_message=content)
+
+    for event in events:
+        if event.is_final_response():
+            final_response = event.content.parts[0].text
+            print("Agent Response: ", final_response)
+if __name__ == "_main_":
+    asyncio.run(call_agent("what's the latest ai news?"))
